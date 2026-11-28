@@ -54,7 +54,11 @@ async function ensureFile(track) {
   if (have && fs.existsSync(have)) return have;
   if (!pending.has(key)) {
     pending.set(key, fetchFile(track, key)
-      .then((file) => { files.set(key, file); return file; })
+      .then(async (file) => {
+        files.set(key, file);
+        if (!track.duration) track.duration = await tools.probeDuration(file); // süre bilinmiyorsa dosyadan oku
+        return file;
+      })
       .finally(() => pending.delete(key)));
   }
   return pending.get(key);

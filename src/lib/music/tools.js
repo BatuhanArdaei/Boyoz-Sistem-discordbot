@@ -40,6 +40,20 @@ function ffmpegOk() {
   return ffmpegReady;
 }
 
+// Dosyanın süresini (sn) ffmpeg'in çıktısındaki "Duration: 00:03:12.34" satırından okur
+function probeDuration(file) {
+  return new Promise((resolve) => {
+    const proc = spawn(ffmpegPath(), ['-hide_banner', '-nostdin', '-i', file], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let out = '';
+    proc.stderr.on('data', (d) => { out += d; });
+    proc.on('error', () => resolve(null));
+    proc.on('close', () => {
+      const m = out.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+      resolve(m ? Math.round(Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) : null);
+    });
+  });
+}
+
 // ---------- yt-dlp kurulumu ----------
 let installing = null;
 
@@ -156,4 +170,4 @@ function start() {
   setInterval(() => update().catch(() => {}), 24 * 36e5).unref();
 }
 
-module.exports = { ffmpegPath, ffmpegOk, info, download, start };
+module.exports = { ffmpegPath, ffmpegOk, probeDuration, info, download, start };

@@ -87,23 +87,27 @@ function fromInfo(e) {
 
 // ---------- YouTube ----------
 async function searchYouTube(query, { limit = 5, timeout = 8000, fallback = true } = {}) {
-  try {
-    const html = await getText(`https://www.youtube.com/results?hl=tr&gl=TR&sp=EgIQAQ%253D%253D&search_query=${encodeURIComponent(query)}`, { headers: YT_HEADERS, timeout });
-    const list = collect(extractJson(html, 'var ytInitialData'), 'videoRenderer')
-      .filter((v) => v.videoId && v.lengthText) // süresi olmayanlar canlı yayın
-      .map((v) => ytTrack({
-        id: v.videoId,
-        title: v.title?.runs?.map((r) => r.text).join('') || v.title?.simpleText,
-        duration: clock(v.lengthText.simpleText),
-        author: v.ownerText?.runs?.[0]?.text,
-      }));
-    if (list.length) {
-      list.forEach(remember);
-      return list.slice(0, limit);
+  const started = Date.now();
+  // YouTube arada bir sonuçsuz sayfa döndürüyor: boş gelirse (vakit varsa) bir kez daha denenir
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const html = await getText(`https://www.youtube.com/results?hl=tr&gl=TR&sp=EgIQAQ%253D%253D&search_query=${encodeURIComponent(query)}`, { headers: YT_HEADERS, timeout });
+      const list = collect(extractJson(html, 'var ytInitialData'), 'videoRenderer')
+        .filter((v) => v.videoId && v.lengthText) // süresi olmayanlar canlı yayın
+        .map((v) => ytTrack({
+          id: v.videoId,
+          title: v.title?.runs?.map((r) => r.text).join('') || v.title?.simpleText,
+          duration: clock(v.lengthText.simpleText),
+          author: v.ownerText?.runs?.[0]?.text,
+        }));
+      if (list.length) {
+        list.forEach(remember);
+        return list.slice(0, limit);
+      }
+    } catch (err) {
+      if (attempt === 2 && fallback) console.warn('[müzik] YouTube araması sayfadan okunamadı, yt-dlp deneniyor:', err.message);
     }
-  } catch (err) {
-    if (!fallback) return [];
-    console.warn('[müzik] YouTube araması sayfadan okunamadı, yt-dlp deneniyor:', err.message);
+    if (Date.now() - started > timeout / 2) break;
   }
   if (!fallback) return [];
   const data = await tools.info(`ytsearch${limit}:${query}`, { flat: true, limit });
