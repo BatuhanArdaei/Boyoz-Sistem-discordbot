@@ -2,7 +2,7 @@
 
 ![Boyoz Sistem](assets/banner.jpg)
 
-**Boyoz sunucusuna özel**, slash komutlarıyla çalışan çok amaçlı Discord botu: **moderasyon, otomasyon, log, duyuru, TikTok yayın bildirimi, 25+ oyun, eğlence** ve sadece yetkili ID'lerin kullanabildiği **özel komutlar**.
+**Boyoz sunucusuna özel**, slash komutlarıyla çalışan çok amaçlı Discord botu: **moderasyon, otomasyon, müzik, log, duyuru, TikTok yayın bildirimi, 25+ oyun, eğlence** ve sadece yetkili ID'lerin kullanabildiği **özel komutlar**.
 
 > 🔒 Bot sadece `.env.local`'daki `GUILD_ID` sunucusunda çalışır; başka bir sunucuya eklenirse kendiliğinden ayrılır. Developer Portal → Bot sekmesinde **Public Bot** seçeneğini kapatırsanız kimse davet linki de oluşturamaz.
 
@@ -114,6 +114,33 @@ Mesaj değişkenleri: `{kullanici}` `{kullanici_adi}` `{isim}` `{sunucu}` `{uye_
 
 Seçenekler: @everyone / @here / rol etiketi, renk, görsel URL'si veya Boyoz bannerı, imza, 🥐 tepkisi. Duyuru kanalı tipindeki kanallarda mesaj otomatik yayınlanır.
 
+### 🎶 Müzik (Rythm tarzı)
+Bulunduğun ses kanalına girer, şarkı adı veya linkle çalar: **YouTube** (video, liste, Shorts, YouTube Music), **Spotify** (şarkı, albüm, liste; adı alınıp YouTube'dan çalınır), **SoundCloud** ve yt-dlp'nin desteklediği diğer siteler.
+
+| Komut | Açıklama |
+|---|---|
+| `/cal sarki [sira]` · `/play` (aynısı) | Çalar ya da kuyruğa ekler. Yazarken YouTube sonuçları öneri olarak çıkar. `sira`: sona ekle / sıradaki olsun / hemen çal |
+| `/muzik gec` · `atla` · `dur` · `bastan` · `sar` | Geç, kuyruktaki bir şarkıya atla, duraklat/devam, baştan başlat, `1:30` / `90` / `+30` / `-15` / `2dk10sn` gibi sar |
+| `/muzik kuyruk` · `simdi` · `tasi` · `cikar` · `temizle` · `karistir` · `tekrarlari-sil` · `ayrilanlari-temizle` | Sayfalı kuyruk, kontrol paneli, sıra değiştir, çıkar, temizle, karıştır, aynı şarkıları sil, kanaldan çıkanların şarkılarını sil |
+| `/muzik dongu` · `ses` · `efekt` · `otomatik` | Döngü (kapalı / şarkı / kuyruk), ses 1-200, efektler (Bass Boost, Nightcore, Slowed + Reverb, 8D, Hızlı, Karaoke), kuyruk bitince benzer şarkılar çal |
+| `/muzik ara` · `sozler` · `favori` · `favoriler` · `gecmis` | 10 sonuç arasından seçip ekle, şarkı sözleri, kişisel favori listesi (hepsini çal / karıştırıp çal), son çalınanları tekrar çal |
+| `/muzik katil` · `ayril` · `ayar` | Kanala çağır, müziği kapat; DJ rolü, şarkı duyurusu, boşta bekleme süresi |
+
+**Rythm usulü `!` komutları** de çalışır (Discord'un 100 slash komut sınırı dolu olduğu için mesajla): `!play` / `!p` · `!playtop` / `!pt` · `!playskip` / `!ps` · `!skip` / `!s` · `!skipto 3` · `!pause` · `!resume` · `!stop` / `!dc` · `!join` · `!queue` / `!q` · `!np` · `!loop` · `!qloop` · `!shuffle` · `!vol 80` · `!seek 1:30` · `!fwd 30` · `!rwd 10` · `!replay` · `!remove 3` · `!move 5 1` · `!clear` · `!removedupes` · `!lc` · `!lyrics` · `!search` · `!autoplay` · `!like` · `!liked` · `!history` · `!efekt nightcore`. Türkçeleri de var: `!çal`, `!geç`, `!dur`, `!devam`, `!kuyruk`...
+
+Her şarkıda butonlu **Şimdi çalıyor** paneli düşer: ⏯️ ⏭️ ⏹️ 🔁 🔀 🔉 🔊 📜 ❤️ 📝. Kuyruk biterse ya da kanalda kimse kalmazsa 3 dakika sonra ayrılır (`/muzik ayar bosta_bekle:0` hiç ayrılmaz). `/ses-kanali` ile 7/24 kanal ayarlıysa müzik bitince oraya döner.
+
+**DJ rolü** ayarlı değilse herkes her şeyi yapabilir. Ayarlıysa rolü olmayanlar şarkı ekler, kendi şarkılarını çıkarır ve geçmek için oy verir (kanaldakilerin yarısı yeter); şarkıyı açan kişi ve kanalda botla yalnız kalan kişi direkt geçebilir.
+
+**Nasıl çalışır:** Ses [yt-dlp](https://github.com/yt-dlp/yt-dlp) ile indirilip ffmpeg ile çalınır. yt-dlp bot ilk açıldığında `bin/` klasörüne kendiliğinden iner (resmi sürüm, checksum doğrulanır) ve her gün kendini günceller. ffmpeg npm paketiyle gelir, ayrıca bir şey kurmanıza gerek yok. Sıradaki şarkı arka planda hazırlandığı için şarkılar arasında boşluk olmaz; sadece ilk şarkının başlaması birkaç saniye sürebilir.
+
+**YouTube engeli:** YouTube bazen bulut sunucularının IP'sini "bot" sanıp indirmeyi engeller (kanala "YouTube bu sunucuyu bot sandı" mesajı düşer). Bu durumda bot aynı şarkıyı otomatik olarak SoundCloud'da arar. Kalıcı çözüm için YouTube çerezi verin:
+1. Bilgisayarınızda tarayıcıya **Get cookies.txt LOCALLY** eklentisini kurun ve YouTube'a giriş yapın (ana hesabınız yerine **yan bir Google hesabı** kullanın).
+2. youtube.com açıkken eklentiyle `cookies.txt` dosyasını dışa aktarın.
+3. Dosyayı sunucuya `data/cookies.txt` olarak koyun: `scp cookies.txt boyoz:~/Boyoz-Sistem-discordbot/data/`. Yeniden başlatmaya gerek yok.
+
+> İsteğe bağlı `.env.local` ayarları: `YTDLP_PATH` (kendi yt-dlp'niz), `YTDLP_COOKIES` (çerez dosyası başka yerdeyse), `FFMPEG_PATH` (kendi ffmpeg'iniz).
+
 ### 🎵 TikTok yayın bildirimi
 | Komut | Açıklama |
 |---|---|
@@ -198,6 +225,8 @@ src/
   commands/<kategori>/*.js
   events/          Discord olayları (etkileşim, mesaj, üye, loglar)
   lib/             db, automod, seviye, zamanlayıcı, kart, log, vaka...
+  lib/music/       Müzik: oturum/kuyruk, kaynaklar (YouTube, Spotify, sözler), yt-dlp + ffmpeg, panel
+bin/               yt-dlp (kendiliğinden iner, git'e gönderilmez)
 ```
 
 Yeni komut eklemek için `src/commands/<kategori>/` altına `{ data, execute }` export eden bir dosya koymanız yeterli; bot açılışta otomatik yükler.

@@ -61,6 +61,7 @@ module.exports = {
     }, 60000).unref();
     tiktok.start(client);
     voice.start(client);
+    require('../lib/music/session').start();
     stats.start(client);
     community.start(client);
     await rooms.cleanup(client).catch(() => {});

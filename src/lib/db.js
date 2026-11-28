@@ -93,6 +93,8 @@ const guildDefaults = () => ({
   marriages: {},
   quests: {},
   voiceLocks: {}, // kanalId -> { allowed: [kullanıcıId] }
+  // Müzik: DJ rolü, şarkı duyurusu, boşta bekleme (dk, 0 = hiç ayrılma), ses seviyesi, favoriler (kullanıcıId -> şarkılar), son çalınanlar
+  music: { djRole: null, announce: true, idleMinutes: 3, volume: 100, favorites: {}, history: [] },
 });
 
 const rootDefaults = () => ({ guilds: {}, reminders: [], meta: { owners: [], presence: null, scheduleCounter: 0, maintenance: false, disabledCommands: [], blacklist: [] } });

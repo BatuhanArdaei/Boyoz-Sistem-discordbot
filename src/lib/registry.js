@@ -7,6 +7,7 @@ const path = require('node:path');
 const CATEGORIES = {
   genel: { label: 'Genel', emoji: '📌', description: 'Bilgi ve yardımcı komutlar' },
   oyunlar: { label: 'Oyunlar', emoji: '🎮', description: 'Yarışmalar, kelime oyunları, kumarhane, PvP, kanal oyunları' },
+  muzik: { label: 'Müzik', emoji: '🎵', description: 'YouTube, Spotify ve SoundCloud müzik: kuyruk, döngü, efektler, sözler' },
   eglence: { label: 'Eğlence', emoji: '🎉', description: 'Boyoz ekonomisi, sosyal GIF\'ler, anket, fal ve daha fazlası' },
   moderasyon: { label: 'Moderasyon', emoji: '🛡️', description: 'Ban, kick, susturma, uyarı, temizleme' },
   otomasyon: { label: 'Otomasyon', emoji: '⚙️', description: 'Hoş geldin, otorol, automod, otocevap, seviye, rol menüsü' },

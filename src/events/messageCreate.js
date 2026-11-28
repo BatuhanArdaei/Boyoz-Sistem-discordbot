@@ -1,4 +1,4 @@
-// Gelen mesajlar: AFK -> automod -> oyun kanalları -> otomatik cevap -> seviye sistemi
+// Gelen mesajlar: AFK -> automod -> müzik komutları (!play...) -> oyun kanalları -> otomatik cevap -> seviye sistemi
 const { Events } = require('discord.js');
 const db = require('../lib/db');
 const automod = require('../lib/automod');
@@ -8,6 +8,7 @@ const afk = require('../lib/afk');
 const stats = require('../lib/stats');
 const community = require('../lib/community');
 const greet = require('../lib/greet');
+const musicPrefix = require('../lib/music/prefix');
 const { fillTemplate } = require('../lib/util');
 
 const autoresponseCooldown = new Map();
@@ -40,6 +41,7 @@ module.exports = {
     stats.onMessage(message);
     community.onMessage(message);
     if (await automod.handle(message)) return;
+    if (await musicPrefix.handle(message)) return; // !play, !skip, !q...
     // Sayma / kelime zinciri kanallarında otomatik cevap çalışmasın
     if (await channelGames.handle(message)) { await levels.handle(message); return; }
     await autoresponse(message);
