@@ -64,7 +64,7 @@ async function ensureFile(track) {
 function prune() {
   const keep = new Set();
   for (const s of sessions.values()) {
-    for (const t of [s.current, s.queue[0], s.queue[1]]) if (t) keep.add(cacheKey(t));
+    for (const t of [s.current, s.queue[0], s.queue[1], s.autoNext?.track]) if (t) keep.add(cacheKey(t));
   }
   for (const [key, file] of files) {
     if (keep.has(key) || pending.has(key)) continue;
@@ -119,6 +119,28 @@ function joinCheck(member) {
   return null;
 }
 
+// ---------- Yasaklı sanatçılar ----------
+const TR_CHARS = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+// "AHMET KAYA", "Ahmet Kaya - Topic", "ahmet-kaya" hepsi " ahmet kaya " olur
+const norm = (s) => ` ${String(s || '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (c) => TR_CHARS[c])
+  .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const sameName = (a, b) => norm(a) === norm(b);
+
+// Şarkı yasaklı bir sanatçıya aitse sanatçının adını döner (şarkı adı, kanal/sanatçı ve Spotify bilgisine bakılır)
+function banned(guildId, track) {
+  const list = db.guild(guildId).music.banned;
+  if (!list.length || !track) return null;
+  const text = norm(`${track.title} ${track.author || ''} ${track.query || ''}`);
+  const channelWords = norm(track.author).trim().split(' ');
+  return list.find((name) => {
+    const n = norm(name);
+    const c = n.replace(/ /g, '');
+    if (!n.trim()) return false;
+    // Tam kelime olarak geçiyorsa ("Ahmet Kayalı" sayılmaz) ya da kanal adı bitişik yazılmışsa ("AhmetKayaOfficial")
+    return text.includes(n) || (c.length >= 6 && channelWords.some((w) => w.startsWith(c)));
+  }) || null;
+}
+
 // Favori/geçmiş için şarkının kalıcı kopyası
 function plain(t) {
   const out = {};
@@ -145,7 +167,8 @@ class Session {
     this.last = null;
     this.loop = 'kapali'; // kapali | sarki | kuyruk
     this.filter = 'kapali';
-    this.autoplay = false;
+    this.autoplay = db.guild(guild.id).music.autoplay; // otomatik keşfet
+    this.autoNext = null; // { seed, promise, track }: kuyruk boşken önceden seçilen benzer şarkı
     this.volume = db.guild(guild.id).music.volume;
     this.textChannelId = null;
     this.votes = new Set();
@@ -254,7 +277,10 @@ class Session {
     if (!next && this.autoplay && seed) {
       const token = ++this.token;
       this.advancing = true;
-      const found = await this.related(seed).catch((err) => { console.warn('[müzik] Otomatik oynatma:', err.message); return null; });
+      const ready = this.autoNext?.seed === seed ? this.autoNext.promise : this.related(seed);
+      this.autoNext = null;
+      let found = await ready.catch((err) => { console.warn('[müzik] Otomatik keşfet:', err.message); return null; });
+      if (banned(this.guild.id, found)) found = null; // seçildikten sonra yasaklanmış olabilir
       this.advancing = false;
       if (token !== this.token || this.ended || this.current) return;
       next = this.queue.shift() || found;
@@ -452,8 +478,29 @@ class Session {
 
   setAutoplay(on) {
     this.autoplay = on;
-    if (on && !this.current && !this.advancing && this.last) this.advance().catch(logErr);
+    this.settings.autoplay = on;
+    db.save();
+    if (!on) this.autoNext = null;
+    else if (this.current) this.prepareAuto();
+    else if (!this.advancing && this.last) this.advance().catch(logErr);
     this.refreshPanel();
+  }
+
+  // Kuyruk boşken çalan şarkıya benzer bir sonraki şarkıyı önceden seçip indirir (geçişte boşluk olmasın)
+  prepareAuto() {
+    const seed = this.current;
+    if (!seed || !this.autoplay || this.queue.length || this.loop !== 'kapali' || this.autoNext?.seed === seed) return;
+    const entry = { seed, track: null };
+    entry.promise = this.related(seed).then((track) => {
+      entry.track = track;
+      if (track && this.autoNext === entry) {
+        ensureFile(track).catch(() => {});
+        this.refreshPanel();
+      }
+      return track;
+    });
+    entry.promise.catch(() => {});
+    this.autoNext = entry;
   }
 
   queueChanged() {
@@ -516,9 +563,21 @@ class Session {
     const recent = new Set([
       seed.ytId, ...this.queue.map((t) => t.ytId), ...this.settings.history.slice(0, 30).map((h) => h.ytId),
     ].filter(Boolean));
-    const list = await sources.related(seed);
-    const pick = list.find((t) => !recent.has(t.ytId));
+    const list = (await sources.related(seed)).filter((t) => !recent.has(t.ytId) && !banned(this.guild.id, t));
+    // Hep aynı sanatçıya saplanmasın diye ilk 5 benzer şarkıdan biri rastgele seçilir
+    const pick = list[Math.floor(Math.random() * Math.min(5, list.length))];
     return pick ? { ...pick, requester: 'auto' } : null;
+  }
+
+  // Yeni yasak eklenince: kuyruktaki yasaklıları siler, çalan yasaklıysa geçer. Silinen şarkı sayısını döner.
+  purgeBanned() {
+    const before = this.queue.length;
+    this.queue = this.queue.filter((t) => !banned(this.guild.id, t));
+    if (banned(this.guild.id, this.autoNext?.track)) this.autoNext = null;
+    const playing = banned(this.guild.id, this.current);
+    if (playing) this.skip();
+    else this.queueChanged();
+    return before - this.queue.length + (playing ? 1 : 0);
   }
 
   addHistory(track) {
@@ -531,6 +590,7 @@ class Session {
   preload() {
     const next = this.queue[0];
     if (next) ensureFile(next).catch(() => {}); // hata olursa sırası gelince tekrar denenir
+    else this.prepareAuto();
   }
 
   // Kanalda kimse kalmadıysa ya da bir şey çalmıyorsa ayarlanan süre sonra ayrılır (0 = hiç ayrılma)
@@ -632,9 +692,11 @@ function stop(guildId, reason = '⏹️ Ses kanalı ayarı değişti, müziği d
 }
 
 // Kişinin kanalına girip şarkıları kuyruğa ekler
-async function enqueue(member, textChannelId, tracks, mode = 'sona') {
+async function enqueue(member, textChannelId, input, mode = 'sona') {
   const error = joinCheck(member);
   if (error) throw new Error(error);
+  const tracks = input.filter((t) => !banned(member.guild.id, t));
+  if (input.length && !tracks.length) throw new Error(`**${banned(member.guild.id, input[0])}** bu sunucuda yasaklı, çalamam. 🚫`);
   const fresh = !sessions.has(member.guild.id);
   const s = create(member.guild);
   s.textChannelId = textChannelId;
@@ -645,7 +707,7 @@ async function enqueue(member, textChannelId, tracks, mode = 'sona') {
     throw err;
   }
   if (s.ended) throw new Error('Ses bağlantısı kurulamadı.');
-  return { s, ...s.add(tracks, mode) };
+  return { s, tracks, blocked: input.length - tracks.length, ...s.add(tracks, mode) };
 }
 
 function onVoice(oldState, newState) {
@@ -658,5 +720,5 @@ function start() {
 }
 
 module.exports = {
-  get, create, isActive, stop, enqueue, access, joinCheck, isDJ, djError, isPrivileged, plain, onVoice, start, MAX_QUEUE,
+  get, create, isActive, stop, enqueue, access, joinCheck, isDJ, djError, isPrivileged, plain, onVoice, start, banned, sameName, MAX_QUEUE,
 };

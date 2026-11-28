@@ -40,7 +40,7 @@ const COMMANDS = [
   { names: ['leavecleanup', 'lc'], run: 'ayrilanlari-temizle' },
   { names: ['lyrics', 'ly', 'sozler'], run: 'sozler', args: (r) => ({ sarki: r || null }) },
   { names: ['search', 'ara'], run: 'ara', args: (r) => ({ sorgu: r }), need: ['sorgu', '!search şarkı adı'] },
-  { names: ['autoplay', 'otomatik'], run: 'otomatik' },
+  { names: ['autoplay', 'otomatik', 'kesfet', 'keşfet'], run: 'otomatik' },
   { names: ['like', 'grab', 'favori'], run: 'favori' },
   { names: ['liked', 'likes', 'favoriler'], run: 'favoriler', args: (r, s, m) => ({ kullanici: m.mentions.users.first() || null }) },
   { names: ['history', 'gecmis'], run: 'gecmis' },

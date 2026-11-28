@@ -122,13 +122,19 @@ Bulunduğun ses kanalına girer, şarkı adı veya linkle çalar: **YouTube** (v
 | `/cal sarki [sira]` · `/play` (aynısı) | Çalar ya da kuyruğa ekler. Yazarken YouTube sonuçları öneri olarak çıkar. `sira`: sona ekle / sıradaki olsun / hemen çal |
 | `/muzik gec` · `atla` · `dur` · `bastan` · `sar` | Geç, kuyruktaki bir şarkıya atla, duraklat/devam, baştan başlat, `1:30` / `90` / `+30` / `-15` / `2dk10sn` gibi sar |
 | `/muzik kuyruk` · `simdi` · `tasi` · `cikar` · `temizle` · `karistir` · `tekrarlari-sil` · `ayrilanlari-temizle` | Sayfalı kuyruk, kontrol paneli, sıra değiştir, çıkar, temizle, karıştır, aynı şarkıları sil, kanaldan çıkanların şarkılarını sil |
-| `/muzik dongu` · `ses` · `efekt` · `otomatik` | Döngü (kapalı / şarkı / kuyruk), ses 1-200, efektler (Bass Boost, Nightcore, Slowed + Reverb, 8D, Hızlı, Karaoke), kuyruk bitince benzer şarkılar çal |
+| `/muzik dongu` · `ses` · `efekt` · `otomatik` | Döngü (kapalı / şarkı / kuyruk), ses 1-200, efektler (Bass Boost, Nightcore, Slowed + Reverb, 8D, Hızlı, Karaoke), otomatik keşfet aç/kapat |
 | `/muzik ara` · `sozler` · `favori` · `favoriler` · `gecmis` | 10 sonuç arasından seçip ekle, şarkı sözleri, kişisel favori listesi (hepsini çal / karıştırıp çal), son çalınanları tekrar çal |
-| `/muzik katil` · `ayril` · `ayar` | Kanala çağır, müziği kapat; DJ rolü, şarkı duyurusu, boşta bekleme süresi |
+| `/muzik katil` · `ayril` · `ayar` | Kanala çağır, müziği kapat; DJ rolü, şarkı duyurusu, boşta bekleme süresi, `yasakla` / `yasak_kaldir` ile yasaklı sanatçılar |
 
-**Rythm usulü `!` komutları** de çalışır (Discord'un 100 slash komut sınırı dolu olduğu için mesajla): `!play` / `!p` · `!playtop` / `!pt` · `!playskip` / `!ps` · `!skip` / `!s` · `!skipto 3` · `!pause` · `!resume` · `!stop` / `!dc` · `!join` · `!queue` / `!q` · `!np` · `!loop` · `!qloop` · `!shuffle` · `!vol 80` · `!seek 1:30` · `!fwd 30` · `!rwd 10` · `!replay` · `!remove 3` · `!move 5 1` · `!clear` · `!removedupes` · `!lc` · `!lyrics` · `!search` · `!autoplay` · `!like` · `!liked` · `!history` · `!efekt nightcore`. Türkçeleri de var: `!çal`, `!geç`, `!dur`, `!devam`, `!kuyruk`...
+**Rythm usulü `!` komutları** de çalışır (Discord'un 100 slash komut sınırı dolu olduğu için mesajla): `!play` / `!p` · `!playtop` / `!pt` · `!playskip` / `!ps` · `!skip` / `!s` · `!skipto 3` · `!pause` · `!resume` · `!stop` / `!dc` · `!join` · `!queue` / `!q` · `!np` · `!loop` · `!qloop` · `!shuffle` · `!vol 80` · `!seek 1:30` · `!fwd 30` · `!rwd 10` · `!replay` · `!remove 3` · `!move 5 1` · `!clear` · `!removedupes` · `!lc` · `!lyrics` · `!search` · `!autoplay` / `!kesfet` · `!like` · `!liked` · `!history` · `!efekt nightcore`. Türkçeleri de var: `!çal`, `!geç`, `!dur`, `!devam`, `!kuyruk`...
 
-Her şarkıda butonlu **Şimdi çalıyor** paneli düşer: ⏯️ ⏭️ ⏹️ 🔁 🔀 🔉 🔊 📜 ❤️ 📝. Kuyruk biterse ya da kanalda kimse kalmazsa 3 dakika sonra ayrılır (`/muzik ayar bosta_bekle:0` hiç ayrılmaz). `/ses-kanali` ile 7/24 kanal ayarlıysa müzik bitince oraya döner.
+Her şarkıda butonlu **Şimdi çalıyor** paneli düşer: ⏯️ ⏭️ ⏹️ 🔁 🔀 🔉 🔊 📜 ❤️ 📝 ✨.
+
+**✨ Otomatik keşfet** (varsayılan açık): kuyruk bitince müzik durmaz, YouTube'un o şarkı için önerdiği benzer şarkılarla devam eder. Sıradaki benzer şarkı çalan şarkı bitmeden seçilip indirilir, panelde "Sıradaki (keşfet)" olarak görünür; son çalınanlar tekrar seçilmez. Paneldeki ✨ butonu, `/muzik otomatik` ya da `!kesfet` ile açılıp kapanır.
+
+**🚫 Yasaklı sanatçılar:** listedeki sanatçıların şarkıları hiçbir yoldan çalınmaz (`/cal`, `!play`, listeler, arama, öneriler, keşfet, favoriler). Şarkı adında, kanal adında ya da Spotify sanatçısında geçmesi yeterli. Varsayılan liste: Ahmet Kaya. `/muzik ayar yasakla:` ile eklenir (çalıyorsa geçilir, kuyruktan silinir), `yasak_kaldir:` ile çıkarılır.
+
+Kuyruk biterse ya da kanalda kimse kalmazsa 3 dakika sonra ayrılır (`/muzik ayar bosta_bekle:0` hiç ayrılmaz). `/ses-kanali` ile 7/24 kanal ayarlıysa müzik bitince oraya döner.
 
 **DJ rolü** ayarlı değilse herkes her şeyi yapabilir. Ayarlıysa rolü olmayanlar şarkı ekler, kendi şarkılarını çıkarır ve geçmek için oy verir (kanaldakilerin yarısı yeter); şarkıyı açan kişi ve kanalda botla yalnız kalan kişi direkt geçebilir.
 

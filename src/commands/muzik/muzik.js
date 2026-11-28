@@ -1,7 +1,7 @@
 // /muzik: Çalan müziği kontrol eder (Rythm tarzı): geç, oylamalı geç, atla, sar, döngü, karıştır, taşı, çıkar, ses, efekt,
 // arama, şarkı sözleri, favoriler, geçmiş, otomatik oynatma ve ayarlar. "Şimdi çalıyor" panelinin butonları da burada.
 const {
-  SlashCommandBuilder, InteractionContextType, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags,
+  SlashCommandBuilder, InteractionContextType, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, escapeMarkdown,
 } = require('discord.js');
 const db = require('../../lib/db');
 const music = require('../../lib/music/session');
@@ -99,9 +99,9 @@ async function addFromList(i, tracks) {
   const list = tracks.map((t) => ({ ...t, requester: i.user.id }));
   try {
     const r = await music.enqueue(i.member, i.channelId, list);
-    const embed = list.length === 1
-      ? ui.added(r.s, list, null, r)
-      : ok(`**${r.count}** şarkı kuyruğa eklendi${r.started ? ', ilk şarkı birazdan başlıyor. 🎶' : ` (sıra #${r.position} ve sonrası).`}`);
+    const embed = r.tracks.length === 1
+      ? ui.added(r.s, r.tracks, null, r)
+      : ok(`**${r.count}** şarkı kuyruğa eklendi${r.started ? ', ilk şarkı birazdan başlıyor. 🎶' : ` (sıra #${r.position} ve sonrası).`}${r.blocked ? `\n🚫 ${r.blocked} şarkı yasaklı sanatçı yüzünden eklenmedi.` : ''}`);
     return i.editReply({ embeds: [embed], components: [] });
   } catch (err) {
     return i.editReply({ embeds: [fail(err.message)], components: [] });
@@ -278,7 +278,7 @@ const handlers = {
   async ara(i) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const query = i.options.getString('sorgu', true);
-    const results = await sources.searchYouTube(query, { limit: 10 }).catch(() => []);
+    const results = (await sources.searchYouTube(query, { limit: 10 }).catch(() => [])).filter((t) => !music.banned(i.guild.id, t));
     if (!results.length) return reply(i, fail(`"${truncate(query, 80)}" için sonuç bulunamadı.`));
     searches.set(i.user.id, results);
     const embed = base().setTitle(`🔎 ${truncate(query, 200)}`)
@@ -348,8 +348,8 @@ const handlers = {
     if (error) return replyFail(i, error);
     s.setAutoplay(!s.autoplay);
     return say(i, s.autoplay
-      ? '🤖 Otomatik oynatma **açık**: kuyruk bitince çalan şarkıya benzer şarkılar açacağım.'
-      : '🤖 Otomatik oynatma **kapalı**.');
+      ? '✨ Otomatik keşfet **açık**: kuyruk bitince çalan şarkıya benzer şarkılarla devam edeceğim.'
+      : '✨ Otomatik keşfet **kapalı**: kuyruk bitince duracağım.');
   },
 
   async ayar(i) {
@@ -358,17 +358,34 @@ const handlers = {
     const role = i.options.getRole('dj_rol');
     const announce = i.options.getBoolean('duyuru');
     const idle = i.options.getInteger('bosta_bekle');
+    const ban = i.options.getString('yasakla')?.trim();
+    const unban = i.options.getString('yasak_kaldir')?.trim();
+    const notes = [];
     if (role) m.djRole = role.id;
     if (i.options.getBoolean('dj_kaldir')) m.djRole = null;
     if (announce != null) m.announce = announce;
     if (idle != null) m.idleMinutes = idle;
+    if (ban) {
+      if (!m.banned.some((b) => music.sameName(b, ban))) m.banned.push(ban);
+      const removed = music.get(i.guild.id)?.purgeBanned() || 0;
+      notes.push(`🚫 **${escapeMarkdown(ban)}** yasaklandı.${removed ? ` Kuyruktan ${removed} şarkı kaldırıldı.` : ''}`);
+    }
+    if (unban) {
+      const idx = m.banned.findIndex((b) => music.sameName(b, unban));
+      if (idx >= 0) notes.push(`✅ **${escapeMarkdown(m.banned.splice(idx, 1)[0])}** yasağı kaldırıldı.`);
+      else notes.push(`⚠️ "${escapeMarkdown(unban)}" yasaklılar listesinde yok.`);
+    }
     db.save();
     music.get(i.guild.id)?.checkIdle();
-    return reply(i, base().setTitle('🎵 Müzik Ayarları').addFields(
+    const view = base().setTitle('🎵 Müzik Ayarları');
+    if (notes.length) view.setDescription(notes.join('\n'));
+    return reply(i, view.addFields(
       { name: '🎧 DJ rolü', value: m.djRole ? `<@&${m.djRole}>\nRolü olmayanlar şarkı ekler ve oylamayla geçer; kontroller DJ'lerde.` : 'Yok, herkes her şeyi yapabilir.' },
       { name: '📢 Şarkı duyurusu', value: m.announce ? 'Açık: her şarkıda "Şimdi çalıyor" paneli atılır.' : 'Kapalı: panel sadece `/muzik simdi` ile açılır.', inline: true },
       { name: '⏱️ Boşta bekleme', value: m.idleMinutes ? `${m.idleMinutes} dakika` : 'Hiç ayrılmaz (7/24)', inline: true },
       { name: '🔊 Varsayılan ses', value: `%${m.volume}`, inline: true },
+      { name: '✨ Otomatik keşfet', value: m.autoplay ? 'Açık (kuyruk bitince benzer şarkılar)' : 'Kapalı', inline: true },
+      { name: '🚫 Yasaklı sanatçılar', value: truncate(m.banned.map((b) => `\`${b}\``).join(', ') || 'Yok', 1024) },
     ));
   },
 };
@@ -410,7 +427,7 @@ module.exports = {
       .addIntegerOption((o) => o.setName('seviye').setDescription('1-200 arası, normal: 100').setMinValue(1).setMaxValue(200)))
     .addSubcommand((s) => s.setName('efekt').setDescription('Ses efekti: bass boost, nightcore, slowed, 8D...')
       .addStringOption((o) => o.setName('efekt').setDescription('Efekt').setRequired(true).addChoices(...FILTER_CHOICES)))
-    .addSubcommand((s) => s.setName('otomatik').setDescription('Otomatik oynatma: kuyruk bitince benzer şarkılar çalar (aç/kapat)'))
+    .addSubcommand((s) => s.setName('otomatik').setDescription('Otomatik keşfet: kuyruk bitince benzer şarkılarla devam eder (aç/kapat)'))
     .addSubcommand((s) => s.setName('ara').setDescription('YouTube\'da arar, sonuçlardan seçip kuyruğa eklersin')
       .addStringOption((o) => o.setName('sorgu').setDescription('Şarkı adı').setRequired(true).setMaxLength(200)))
     .addSubcommand((s) => s.setName('sozler').setDescription('Şarkı sözlerini gösterir')
@@ -420,11 +437,13 @@ module.exports = {
       .addUserOption((o) => o.setName('kullanici').setDescription('Başkasının favorileri'))
       .addIntegerOption((o) => o.setName('sil').setDescription('Bu sıradaki favorini siler').setMinValue(1)))
     .addSubcommand((s) => s.setName('gecmis').setDescription('Son çalınan şarkılar (seçip tekrar çalabilirsin)'))
-    .addSubcommand((s) => s.setName('ayar').setDescription('Müzik ayarları: DJ rolü, şarkı duyurusu, boşta bekleme süresi')
+    .addSubcommand((s) => s.setName('ayar').setDescription('Müzik ayarları: DJ rolü, duyuru, boşta bekleme, yasaklı sanatçılar')
       .addRoleOption((o) => o.setName('dj_rol').setDescription('Müziği kontrol edebilecek rol'))
       .addBooleanOption((o) => o.setName('dj_kaldir').setDescription('DJ rolünü kaldır (herkes kontrol edebilir)'))
       .addBooleanOption((o) => o.setName('duyuru').setDescription('Her şarkıda "Şimdi çalıyor" paneli atılsın mı?'))
-      .addIntegerOption((o) => o.setName('bosta_bekle').setDescription('Boşta kalınca kaç dakika sonra ayrılsın? (0 = hiç ayrılma)').setMinValue(0).setMaxValue(60))),
+      .addIntegerOption((o) => o.setName('bosta_bekle').setDescription('Boşta kalınca kaç dakika sonra ayrılsın? (0 = hiç ayrılma)').setMinValue(0).setMaxValue(60))
+      .addStringOption((o) => o.setName('yasakla').setDescription('Bu sanatçının şarkıları çalınmasın (örn: Ahmet Kaya)').setMaxLength(100))
+      .addStringOption((o) => o.setName('yasak_kaldir').setDescription('Sanatçının yasağını kaldır').setMaxLength(100))),
 
   async execute(interaction) {
     return handlers[interaction.options.getSubcommand()](interaction);
@@ -468,6 +487,12 @@ module.exports = {
       const { s, error } = music.access(i.member, { dj: true });
       if (error) return replyFail(i, error);
       s.setVolume(Math.min(200, Math.max(10, s.volume + Number(delta))));
+      return panelUpdate(i, s);
+    },
+    async kesfet(i) {
+      const { s, error } = music.access(i.member, { dj: true, playing: false });
+      if (error) return replyFail(i, error);
+      s.setAutoplay(!s.autoplay);
       return panelUpdate(i, s);
     },
     async kuyruk(i) {

@@ -22,7 +22,7 @@ function clock(sec) {
 
 const plainTitle = (t, max = 60) => escapeMarkdown(truncate(String(t.title).replace(/[[\]]/g, ''), max));
 const linkOf = (t, max = 60) => `[${plainTitle(t, max)}](${t.url})`;
-const requesterOf = (t) => (t.requester === 'auto' ? '🤖 Otomatik' : `<@${t.requester}>`);
+const requesterOf = (t) => (t.requester === 'auto' ? '✨ Keşfet' : `<@${t.requester}>`);
 const totalOf = (tracks) => (tracks.some((t) => !t.duration) ? null : tracks.reduce((a, t) => a + t.duration, 0));
 
 function bar(pos, dur, size = 14) {
@@ -39,7 +39,7 @@ function statusLine(s) {
     `🔊 **%${s.volume}**`,
     `🎛️ **${FILTERS[s.filter].label}**`,
     `📜 **${s.queue.length}** şarkı${total ? ` (${clock(total)})` : ''}`,
-    `🤖 Otomatik: **${s.autoplay ? 'Açık' : 'Kapalı'}**`,
+    `✨ Keşfet: **${s.autoplay ? 'Açık' : 'Kapalı'}**`,
   ].join(' · ');
 }
 
@@ -57,7 +57,11 @@ function nowPlaying(s) {
   if (!paused && !s.isLoading() && left) meta.push(`⏳ <t:${Math.floor(Date.now() / 1000 + left)}:R> bitiyor`);
   lines.push(meta.join(' · '));
   const next = s.queue[0];
-  lines.push('', next ? `⏭️ **Sıradaki:** ${linkOf(next, 70)}` : s.autoplay ? '⏭️ **Sıradaki:** 🤖 benzer bir şarkı seçeceğim' : '⏭️ **Sıradaki:** kuyruk boş', '', statusLine(s));
+  const auto = s.autoNext?.seed === t ? s.autoNext.track : null;
+  let upNext = '⏭️ **Sıradaki:** kuyruk boş';
+  if (next) upNext = `⏭️ **Sıradaki:** ${linkOf(next, 70)}`;
+  else if (s.autoplay && s.loop === 'kapali') upNext = auto ? `✨ **Sıradaki (keşfet):** ${linkOf(auto, 70)}` : '✨ **Sıradaki:** benzer bir şarkı bulacağım';
+  lines.push('', upNext, '', statusLine(s));
   return e.setDescription(lines.join('\n'));
 }
 
@@ -79,6 +83,10 @@ function controls(s) {
       btn('muzik:kuyruk', '📜'),
       btn('muzik:favori', '❤️'),
       btn('muzik:sozler', '📝'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('muzik:kesfet').setEmoji('✨').setLabel(`Keşfet: ${s.autoplay ? 'Açık' : 'Kapalı'}`)
+        .setStyle(s.autoplay ? ButtonStyle.Success : ButtonStyle.Secondary),
     ),
   ];
 }
@@ -120,7 +128,7 @@ function queuePage(s, page = 0) {
 }
 
 // /cal sonrası "eklendi" mesajı
-function added(s, tracks, playlist, { position, started, count }) {
+function added(s, tracks, playlist, { position, started, count, blocked = 0 }) {
   const first = tracks[0];
   const e = base();
   if (playlist) {
@@ -139,7 +147,10 @@ function added(s, tracks, playlist, { position, started, count }) {
         started ? null : `📍 Sıra: **#${position}**${eta ? ` · ⏳ yaklaşık ${clock(eta)} sonra` : ''}`,
       ].filter(Boolean).join('\n'));
   }
-  if (count < tracks.length) e.setFooter({ text: `Kuyruk dolu: ${tracks.length - count} şarkı eklenemedi • Boyoz Sistem` });
+  const notes = [];
+  if (blocked) notes.push(`🚫 ${blocked} şarkı yasaklı sanatçı yüzünden eklenmedi`);
+  if (count < tracks.length) notes.push(`Kuyruk dolu: ${tracks.length - count} şarkı eklenemedi`);
+  if (notes.length) e.setFooter({ text: `${notes.join(' • ')} • Boyoz Sistem` });
   return e;
 }
 

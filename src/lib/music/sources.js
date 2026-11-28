@@ -119,6 +119,13 @@ async function youtubeVideo(id) {
       const duration = Number(d.lengthSeconds) || null;
       return ytTrack({ id, title: d.title, duration, author: d.author, live: !!d.isLive || (d.isLiveContent && !duration) });
     }
+  } catch { /* aşağıdaki yollarla denenecek */ }
+  // Bulut sunucularında izleme sayfası video bilgisini vermiyor: kimliğiyle aramak aynı videoyu süresiyle getirir
+  const hit = (await searchYouTube(id, { limit: 20, fallback: false })).find((t) => t.id === id);
+  if (hit) return { ...hit };
+  try {
+    const o = JSON.parse(await getText(`https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=${id}`));
+    if (o.title) return ytTrack({ id, title: o.title, author: o.author_name });
   } catch { /* yt-dlp ile denenecek */ }
   return fromInfo(await tools.info(`https://www.youtube.com/watch?v=${id}`));
 }
@@ -238,7 +245,7 @@ async function suggest(query) {
   return list;
 }
 
-// Otomatik oynatma: YouTube'un o şarkı için hazırladığı "mix" listesinden benzer şarkılar
+// Otomatik keşfet: YouTube'un o şarkı için hazırladığı "mix" listesinden benzer şarkılar (önce sayfadan, olmazsa yt-dlp)
 async function related(track) {
   let id = track.ytId;
   if (!id) {
@@ -246,9 +253,26 @@ async function related(track) {
     id = track.ytId || (await searchYouTube(cleanTitle(track.title), { limit: 1 }))[0]?.id;
   }
   if (!id) return [];
+  const ok = (t) => t.id !== id && !(t.duration > MAX_DURATION);
+  try {
+    const html = await getText(`https://www.youtube.com/watch?v=${id}&list=RD${id}&hl=tr&gl=TR`, { headers: YT_HEADERS });
+    const list = collect(extractJson(html, 'var ytInitialData'), 'playlistPanelVideoRenderer')
+      .filter((v) => v.videoId && v.lengthText)
+      .map((v) => ytTrack({
+        id: v.videoId,
+        title: v.title?.simpleText || v.title?.runs?.map((r) => r.text).join(''),
+        duration: clock(v.lengthText.simpleText),
+        author: v.shortBylineText?.runs?.[0]?.text,
+      }));
+    if (list.length) {
+      list.forEach(remember);
+      return list.filter(ok);
+    }
+  } catch (err) {
+    console.warn('[müzik] Benzer şarkılar sayfadan okunamadı, yt-dlp deneniyor:', err.message);
+  }
   const data = await tools.info(`https://www.youtube.com/watch?v=${id}&list=RD${id}`, { flat: true, limit: 15 });
-  return (data.entries || []).filter((e) => e.id && e.id !== id).map((e) => fromInfo({ ...e, ie_key: 'Youtube' }))
-    .filter((t) => !(t.duration > MAX_DURATION));
+  return (data.entries || []).filter((e) => e.id).map((e) => fromInfo({ ...e, ie_key: 'Youtube' })).filter(ok);
 }
 
 // ---------- Şarkı sözleri (lrclib.net, ücretsiz ve anahtarsız) ----------

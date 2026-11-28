@@ -25,7 +25,7 @@ const cal = {
   async autocomplete(interaction) {
     const q = interaction.options.getFocused().trim();
     if (q.length < 2 || /^https?:\/\//i.test(q)) return interaction.respond([]);
-    const list = await sources.suggest(q);
+    const list = (await sources.suggest(q)).filter((t) => !music.banned(interaction.guildId, t));
     return interaction.respond(list.slice(0, 10).map((t) => ({
       name: truncate(`${t.title} — ${t.author || 'YouTube'} (${ui.clock(t.duration)})`, 100),
       value: t.url,
@@ -53,7 +53,7 @@ const cal = {
     try {
       const r = await music.enqueue(interaction.member, interaction.channelId, tracks, mode);
       if (!r.count) return publicFail(`Kuyruk dolu (en fazla ${music.MAX_QUEUE} şarkı).`);
-      return reply(interaction, ui.added(r.s, tracks, result.playlist, r), { ephemeral: false });
+      return reply(interaction, ui.added(r.s, r.tracks, result.playlist, r), { ephemeral: false });
     } catch (err) {
       return publicFail(err.message);
     }
